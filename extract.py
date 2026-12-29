@@ -1,6 +1,5 @@
 import json
 import requests
-import pandas as pd
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -25,16 +24,13 @@ cities = {
     "miami": (25.76, -80.19),
 }
 
-tables = []
 failed_cities = []
 
 run_at = datetime.now(timezone.utc)
 today = run_at.date().isoformat()
 run_id = run_at.strftime("%Y%m%dT%H%M%SZ")
 raw_dir = Path("data/raw") / today
-output_dir = Path("data/clean") / today
 raw_dir.mkdir(parents=True, exist_ok=True)
-output_dir.mkdir(parents=True, exist_ok=True)
 
 for city, coordinates in cities.items():
     try:
@@ -46,18 +42,10 @@ for city, coordinates in cities.items():
 
     raw_path = raw_dir / f"{city}_{run_id}.json"
     raw_path.write_text(json.dumps(weather), encoding="utf-8")
-    table = pd.DataFrame(weather["daily"])
-    table["city"] = city
-    table["ingestion_date"] = today
-    table["ingested_at"] = run_at
-    table.to_parquet(output_dir / f"{city}.parquet", index=False)
-    tables.append(table)
+    print(f"Saved raw file: {raw_path.name}")
 
-if not tables:
+if len(failed_cities) == len(cities):
     raise SystemExit("No cities were collected.")
-
-result = pd.concat(tables, ignore_index=True)
-print(result)
 
 if failed_cities:
     raise SystemExit(f"Incomplete run. Failed cities: {', '.join(failed_cities)}")
