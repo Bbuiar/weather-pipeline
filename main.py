@@ -1,57 +1,63 @@
+import json
 import requests
 import pandas as pd
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 URL = "https://api.open-meteo.com/v1/forecast"
 
 
-def buscar_clima(latitude, longitude):
+def fetch_weather(latitude, longitude):
     params = {
         "latitude": latitude,
         "longitude": longitude,
         "daily": "temperature_2m_max,precipitation_sum",
         "timezone": "auto",
     }
-    resposta = requests.get(URL, params=params, timeout=30)
-    resposta.raise_for_status()
-    return resposta.json()
+    response = requests.get(URL, params=params, timeout=30)
+    response.raise_for_status()
+    return response.json()
 
-cidades = {
+
+cities = {
     "bogota": (4.71, -74.07),
-    "lisboa": (38.72, -9.14),
+    "lisbon": (38.72, -9.14),
     "miami": (25.76, -80.19),
 }
 
-tabelas = []
-falhas = []
+tables = []
+failed_cities = []
 
-hoje = date.today().isoformat()
-pasta = Path("dados") / hoje
-pasta.mkdir(parents=True, exist_ok=True)
+run_at = datetime.now(timezone.utc)
+today = run_at.date().isoformat()
+run_id = run_at.strftime("%Y%m%dT%H%M%SZ")
+raw_dir = Path("data/raw") / today
+output_dir = Path("data/clean") / today
+raw_dir.mkdir(parents=True, exist_ok=True)
+output_dir.mkdir(parents=True, exist_ok=True)
 
-
-for cidade, coordenadas in cidades.items():
+for city, coordinates in cities.items():
     try:
-        clima = buscar_clima(*coordenadas)
-    except requests.RequestException as erro:
-        print(f"Falha em {cidade}: {erro}")
-        falhas.append(cidade)
+        weather = fetch_weather(*coordinates)
+    except requests.RequestException as error:
+        print(f"Failed to fetch {city}: {error}")
+        failed_cities.append(city)
         continue
 
-    tabela = pd.DataFrame(clima["daily"])
-    tabela["cidade"] = cidade
-    tabela["data_coleta"] = hoje
-    tabela["coletado_em"] = datetime.now(timezone.utc)
-    tabela.to_parquet(pasta / f"{cidade}.parquet", index=False)
-    tabelas.append(tabela)
+    raw_path = raw_dir / f"{city}_{run_id}.json"
+    raw_path.write_text(json.dumps(weather), encoding="utf-8")
+    table = pd.DataFrame(weather["daily"])
+    table["city"] = city
+    table["ingestion_date"] = today
+    table["ingested_at"] = run_at
+    table.to_parquet(output_dir / f"{city}.parquet", index=False)
+    tables.append(table)
 
-if not tabelas:
-    raise SystemExit("Nenhuma cidade foi coletada.")
+if not tables:
+    raise SystemExit("No cities were collected.")
 
-resultado = pd.concat(tabelas, ignore_index=True)
-print(resultado)
+result = pd.concat(tables, ignore_index=True)
+print(result)
 
-if falhas:
-    raise SystemExit(f"Coleta incompleta. Falharam: {', '.join(falhas)}")
-
+if failed_cities:
+    raise SystemExit(f"Incomplete run. Failed cities: {', '.join(failed_cities)}")
