@@ -2,9 +2,18 @@ import json
 import requests
 from datetime import datetime, timezone
 from pathlib import Path
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 URL = "https://api.open-meteo.com/v1/forecast"
 
+retry = Retry(
+    total=3,
+    backoff_factor=1,
+    status_forcelist=[429, 500, 502, 503, 504],
+)
+session = requests.Session()
+session.mount("https://", HTTPAdapter(max_retries=retry))
 
 def fetch_weather(latitude, longitude):
     params = {
@@ -13,7 +22,7 @@ def fetch_weather(latitude, longitude):
         "daily": "temperature_2m_max,precipitation_sum",
         "timezone": "auto",
     }
-    response = requests.get(URL, params=params, timeout=30)
+    response = session.get(URL, params=params, timeout=30)
     response.raise_for_status()
     return response.json()
 
