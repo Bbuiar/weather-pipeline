@@ -19,17 +19,28 @@ def buscar_clima(latitude, longitude):
 
 cidades = {
     "Bogotá": (4.71, -74.07),
-    "Lisboa": (38.72, -9.14),
+    "Lisboa": (38.7, -9.14),
     "Miami": (25.76, -80.19),
 }
 
 tabelas = []
 
+falhas = []
+
 for cidade, coordenadas in cidades.items():
-    clima = buscar_clima(*coordenadas)
+    try:
+        clima = buscar_clima(*coordenadas)
+    except requests.RequestException as erro:
+        print(f"Falha em {cidade}: {erro}")
+        falhas.append(cidade)
+        continue
+
     tabela = pd.DataFrame(clima["daily"])
     tabela["cidade"] = cidade
     tabelas.append(tabela)
+
+if not tabelas:
+    raise SystemExit("Nenhuma cidade foi coletada.")
 
 resultado = pd.concat(tabelas, ignore_index=True)
 hoje = date.today().isoformat()
@@ -40,4 +51,7 @@ pasta.mkdir(exist_ok=True)
 resultado.to_parquet(pasta / f"clima_{hoje}.parquet", index=False)
 
 print(resultado)
+
+if falhas:
+    raise SystemExit(f"Coleta incompleta. Falharam: {...}")
 
