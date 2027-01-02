@@ -29,3 +29,10 @@ def test_duplicate_dates_fails():
 
     with pytest.raises(ValueError, match="duplicate dates"):
         validate(table, "bogota")
+
+def test_missing_values():
+    table = make_table()
+    table.loc[0, "precipitation_sum"] = None
+
+    with pytest.raises(ValueError, match="missing values"):
+        validate(table, "bogota")
