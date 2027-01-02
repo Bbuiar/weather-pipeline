@@ -16,7 +16,7 @@ def validate(table, city):
         errors.append("duplicate dates")
     if table.isna().any().any():
         errors.append("missing values")
-    if (table["precipitation_sum"] > 0).any():
+    if (table["precipitation_sum"] < 0).any():
         errors.append("negative precipitation")
 
     if errors:
